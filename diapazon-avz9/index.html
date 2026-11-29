@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diapazon – L&#39;accordeur chromatique précis qui ne vous lâchera jamais</title><meta name="description" content="Accordeur chromatique pro avec diapason réglable, fiable sur iOS récent. Inscrivez-vous pour le tarif de lancement à 4,99 €.">
+<meta property="og:title" content="Diapazon – L&#39;accordeur chromatique précis qui ne vous lâchera jamais"><meta property="og:description" content="Accordeur chromatique pro avec diapason réglable, fiable sur iOS récent. Inscrivez-vous pour le tarif de lancement à 4,99 €.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--a:#1F2937;--d:#111827;--s:#F3F4F6;--m:#D1D5DB;--ink:#111827;--mut:#4B5563}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.logo{font-family:'Plus Jakarta Sans',Inter,sans-serif;letter-spacing:-.02em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}.sr{position:absolute;left:-9999px}.hp{position:absolute;left:-9999px}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid #E5E7EB}
+.top .wrap{display:flex;justify-content:space-between;align-items:center;height:64px}.logo{font-weight:800;font-size:20px;color:var(--d);text-decoration:none}
+.top a.cta{background:var(--a);color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:10px;font-size:14px}
+.etat{display:inline-flex;align-items:center;gap:8px;background:var(--s);color:var(--d);font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--m)}
+.etat::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--a)}
+.hero{background:var(--s);padding:72px 0 88px;overflow:hidden}.hero .wrap{display:flex;flex-wrap:wrap;gap:56px;align-items:center}
+.hero .texte{flex:1 1 440px}.hero h1{font-size:clamp(36px,5.2vw,58px);line-height:1.06;margin:18px 0 16px;color:var(--ink)}
+.hero .sub{font-size:19px;color:var(--mut);margin:0 0 28px;max-width:540px}
+.form{max-width:520px}.ligne{display:flex;gap:8px;flex-wrap:wrap;background:#fff;padding:6px;border-radius:14px;border:1px solid #D1D5DB;box-shadow:0 10px 30px -12px rgba(17,24,39,.25)}
+.ligne input{flex:1 1 200px;border:0;font-size:16px;padding:12px 14px;border-radius:10px;min-height:48px;font-family:inherit}.ligne input:focus{outline:2px solid var(--a)}
+.ligne button{border:0;background:var(--a);color:#fff;font-weight:700;font-size:16px;padding:12px 22px;border-radius:10px;min-height:48px;cursor:pointer;font-family:inherit}.ligne button:hover{background:var(--d)}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mut);margin-top:12px}.consent input{margin-top:3px;width:18px;height:18px;accent-color:var(--a)}
+.offre{margin-top:18px;font-weight:600;color:var(--d);display:flex;gap:8px;align-items:center}
+.visuel{flex:1 1 300px;display:flex;justify-content:center;position:relative}.visuel::before{content:"";position:absolute;width:360px;height:360px;border-radius:50%;background:var(--m);opacity:.55;top:40px}
+.phone{position:relative;width:280px;height:572px;background:#111827;border-radius:44px;padding:12px;box-shadow:0 40px 80px -30px rgba(17,24,39,.55)}
+.notch{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:96px;height:26px;background:#111827;border-radius:14px;z-index:2}
+.ecran{height:100%;background:#fff;border-radius:34px;padding:54px 18px 18px;display:flex;flex-direction:column;gap:12px}
+.barre{display:flex;justify-content:space-between;align-items:center}.logo-mini{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;color:var(--a)}.pastille{width:28px;height:28px;border-radius:50%;background:var(--s);border:2px solid var(--m)}
+.ecran-titre{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:20px;line-height:1.2;margin:6px 0}
+.tuile{display:flex;gap:10px;align-items:center;background:var(--s);border-radius:14px;padding:12px;font-size:13px;font-weight:500}.tuile .ico{color:var(--a);display:flex}
+.ecran-bouton{margin-top:auto;background:var(--a);color:#fff;text-align:center;font-weight:700;padding:13px;border-radius:14px;font-size:14px}
+section{padding:88px 0}.titre-sec{text-align:center;max-width:680px;margin:0 auto 48px}.titre-sec h2{font-size:clamp(28px,3.6vw,40px);line-height:1.15;margin:0 0 12px}.titre-sec p{color:var(--mut);font-size:17px;margin:0}
+.surtitre{color:var(--a);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.douleurs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.douleur{border:1px solid #E5E7EB;border-radius:16px;padding:22px;display:flex;gap:14px;align-items:flex-start;background:#fff}.douleur .x{flex:0 0 32px;height:32px;border-radius:50%;background:#FEE2E2;color:#B91C1C;display:flex;align-items:center;justify-content:center;font-weight:800}
+.benefices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.benef{background:var(--s);border-radius:20px;padding:28px}.benef .ico{width:48px;height:48px;border-radius:14px;background:var(--a);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+.benef h3{margin:0 0 8px;font-size:20px}.benef p{margin:0;color:var(--mut)}
+.etapes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px;counter-reset:e}
+.etape{position:relative;padding-top:56px}.etape::before{counter-increment:e;content:counter(e);position:absolute;top:0;left:0;width:40px;height:40px;border-radius:12px;background:var(--d);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif}
+.etape h3{margin:0 0 6px;font-size:18px}.etape p{margin:0;color:var(--mut)}
+.prix{background:var(--d);color:#fff;border-radius:28px;padding:56px clamp(24px,5vw,64px);display:flex;flex-wrap:wrap;gap:40px;align-items:center}
+.prix .g{flex:1 1 360px}.prix h2{font-size:clamp(28px,3.6vw,40px);margin:12px 0}.prix p{color:var(--m);margin:0 0 8px}.prix .surtitre{color:var(--m)}
+.prix .d{flex:1 1 340px}.prix .consent{color:var(--m)}.prix .ligne{border:0}
+.pourqui{display:flex;gap:16px;align-items:center;justify-content:center;text-align:center;font-size:18px;color:var(--mut);max-width:760px;margin:0 auto}
+.faq{max-width:760px;margin:0 auto}details{border-bottom:1px solid #E5E7EB;padding:18px 0}summary{font-weight:600;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";color:var(--a);font-size:22px;line-height:1}details[open] summary::after{content:"–"}details p{color:var(--mut);margin:10px 0 0}
+footer{border-top:1px solid #E5E7EB;padding:32px 0 48px;font-size:12px;color:#6B7280}footer p{margin:0 0 8px;max-width:860px}
+@media (max-width:640px){.hero{padding:48px 0 64px}section{padding:64px 0}.top a.cta{display:none}}
+</style></head><body>
+<header class="top"><div class="wrap"><a class="logo" href="#">Diapazon</a><a class="cta" href="#inscription">Je m&#39;inscris</a></div></header>
+<main>
+<div class="hero" id="inscription"><div class="wrap"><div class="texte">
+<span class="etat">En cours de développement</span><h1>L&#39;accordeur chromatique précis qui ne vous lâchera jamais</h1><p class="sub">Un outil pro pensé pour les musiciens exigeants, avec un diapason entièrement réglable et une fiabilité à toute épreuve. Conçu pour durer, mis à jour à chaque version majeure d&#39;iOS.</p>
+<form class="form" method="POST" action="https://landingfactory.app.n8n.cloud/webhook/inscription-landing">
+<input type="hidden" name="page" value="diapazon-avz9"><input type="text" name="site_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div class="ligne"><label class="sr" for="email-haut">Votre adresse email</label><input id="email-haut" type="email" name="email" required placeholder="votre@email.fr" autocomplete="email">
+<button type="submit">Je m&#39;inscris</button></div>
+<label class="consent"><input type="checkbox" name="consentement" value="oui" required><span>J'accepte d'être contacté(e) par email au sujet du lancement de Diapazon. Désinscription à tout moment.</span></label>
+</form><p class="offre"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Les premiers inscrits bénéficieront du tarif de lancement à 4,99 € en achat unique, sans abonnement.</span></p></div>
+<div class="visuel"><div class="phone" aria-hidden="true"><div class="notch"></div><div class="ecran">
+<div class="barre"><span class="logo-mini">Diapazon</span><span class="pastille"></span></div>
+<div class="ecran-titre">Accordage chromatique en temps réel</div>
+<div class="tuile"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span>Aiguille précise au centre</span></div><div class="tuile"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></svg></span><span>Diapason réglable 400-480 Hz</span></div><div class="tuile"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></span><span>Mode strobe disponible</span></div>
+<div class="ecran-bouton">Démarrer l&#39;accordage</div></div></div></div></div></div>
+<section><div class="wrap"><div class="titre-sec"><span class="surtitre">Le constat</span><h2>Quand votre accordeur vous abandonne</h2></div>
+<div class="douleurs"><div class="douleur"><span class="x" aria-hidden="true">×</span><p style="margin:0">Après une mise à jour d&#39;iOS, l&#39;aiguille se bloque et l&#39;application devient inutilisable du jour au lendemain.</p></div><div class="douleur"><span class="x" aria-hidden="true">×</span><p style="margin:0">Impossible de régler finement le diapason au-delà des réglages standards, ce qui bloque tout accord non conventionnel.</p></div><div class="douleur"><span class="x" aria-hidden="true">×</span><p style="margin:0">L&#39;application a été payée une fois mais n&#39;est plus maintenue, laissant les utilisateurs sans solution ni mise à jour.</p></div></div></div></section>
+<section style="padding-top:0"><div class="wrap"><div class="titre-sec"><span class="surtitre">La solution</span><h2>Diapazon, conçu pour musiciens exigeants</h2><p>Pour les musiciens sérieux - cordes, instruments à vent, chœurs - qui ont besoin d&#39;un accordeur chromatique précis et d&#39;un diapason réglable au-delà des réglages standards.</p></div>
+<div class="benefices"><div class="benef"><div class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3>Diapason entièrement réglable</h3><p>Ajustez librement la fréquence de référence en continu, bien au-delà des 440-445 Hz habituels.</p></div><div class="benef"><div class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></svg></div><h3>Rotation portrait paysage fiable</h3><p>L&#39;application s&#39;adapte parfaitement à l&#39;orientation de votre appareil, sans bug ni blocage.</p></div><div class="benef"><div class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></div><h3>Maintenue à chaque iOS</h3><p>Une mise à jour à chaque version majeure d&#39;iOS pour garantir que l&#39;application fonctionne toujours.</p></div></div></div></section>
+<section style="background:#F9FAFB"><div class="wrap"><div class="titre-sec"><span class="surtitre">Simple</span><h2>Comment ça marchera</h2></div>
+<div class="etapes"><div class="etape"><h3>Inscrivez-vous à la liste d&#39;attente</h3><p>Laissez votre email pour être informé dès que l&#39;application sera disponible.</p></div><div class="etape"><h3>Recevez le tarif de lancement</h3><p>Les inscrits seront les premiers prévenus et bénéficieront du tarif de lancement.</p></div><div class="etape"><h3>Téléchargez et accordez sereinement</h3><p>Profitez d&#39;un accordeur chromatique précis, sans publicité et sans abonnement.</p></div></div></div></section>
+<section><div class="wrap"><div class="prix"><div class="g"><span class="surtitre">Offre de lancement</span><h2>Un tarif de lancement réservé aux inscrits</h2><p>Les premiers inscrits bénéficieront du tarif de lancement à 4,99 € en achat unique, sans abonnement.</p><p>Aucun paiement aujourd'hui : vous serez simplement prévenu(e) le jour du lancement.</p></div>
+<div class="d"><form class="form" method="POST" action="https://landingfactory.app.n8n.cloud/webhook/inscription-landing">
+<input type="hidden" name="page" value="diapazon-avz9"><input type="text" name="site_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div class="ligne"><label class="sr" for="email-bas">Votre adresse email</label><input id="email-bas" type="email" name="email" required placeholder="votre@email.fr" autocomplete="email">
+<button type="submit">Je m&#39;inscris</button></div>
+<label class="consent"><input type="checkbox" name="consentement" value="oui" required><span>J'accepte d'être contacté(e) par email au sujet du lancement de Diapazon. Désinscription à tout moment.</span></label>
+</form></div></div></div></section>
+<section style="padding-top:0"><div class="wrap"><div class="titre-sec"><h2>Questions fréquentes</h2></div><div class="faq">
+<details><summary>Quand sortira l&#39;application ?</summary><p>L&#39;application est actuellement en cours de développement. Aucune date précise n&#39;est fixée, mais les inscrits seront prévenus en priorité dès son lancement.</p></details><details><summary>Faudra-t-il payer un abonnement ?</summary><p>Non, l&#39;application sera proposée en achat unique, sans abonnement ni achat intégré pour les fonctionnalités principales.</p></details><details><summary>L&#39;application fonctionnera-t-elle sur mon iPhone ou iPad récent ?</summary><p>Oui, elle est conçue et optimisée pour les versions récentes d&#39;iOS, avec des mises à jour à chaque version majeure.</p></details><details><summary>Mes données ou mon email seront-ils utilisés pour autre chose ?</summary><p>Non, votre email sert uniquement à vous informer du lancement et du tarif réservé aux inscrits.</p></details></div></div></section>
+</main>
+<footer><div class="wrap">
+<p><strong>Diapazon</strong> est une application en cours de développement. Cette page sert à mesurer l'intérêt avant son lancement.</p>
+<p><strong>Mentions légales</strong> — Éditeur : Altéo consulting, 993353473, 2 RUE NOTRE-DAME DES VICTOIRES 75002 PARIS. Contact : gestion@alteoconsulting.fr. Hébergeur : GitHub, Inc., 88 Colin P Kelly Jr Street, San Francisco, CA 94107, États-Unis.</p>
+<p><strong>Données personnelles</strong> — Votre adresse email sert uniquement à vous informer du lancement de Diapazon. Elle n'est ni vendue ni cédée et est conservée au maximum 12 mois. Pour la faire supprimer : gestion@alteoconsulting.fr.</p>
+</div></footer></body></html>
