@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Le QG de l'équipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1B1730;--muted:#4A4560;--bg:#F4F2FF;--card:#fff;--fouine:#2EC4B6;--loupe:#9B7BFF;--etincelle:#FF9F43;--phare:#5AA9FF;--jaune:#FFE066}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.5}
+h1,h2,h3,.titre{font-family:Fredoka,sans-serif}
+a{color:#4B2FC9}a:hover{color:#2E1A8A}
+button,input{font-family:inherit;font-size:14px}
+button{cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:3px solid #4B2FC9;outline-offset:2px}
+.carte{background:var(--card);border:2px solid var(--ink);border-radius:22px;box-shadow:5px 5px 0 var(--ink)}
+.bulle{background:var(--bg);border:2px solid var(--ink);border-radius:16px;padding:12px 14px}
+.btn{border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-weight:700;padding:10px 16px;min-height:44px}
+.btn.noir{background:var(--ink);color:#fff}.btn.jaune{background:var(--jaune);box-shadow:3px 3px 0 var(--ink)}
+.btn.violet{background:var(--loupe)}.btn.orange{background:var(--etincelle);box-shadow:3px 3px 0 var(--ink)}
+.lien{border:0;background:none;color:#4B2FC9;font-weight:700;padding:0;min-height:36px}
+.pastille{display:inline-block;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:999px;padding:2px 10px}
+.grille{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.sr{position:absolute;left:-9999px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px clamp(16px,3vw,40px);border-bottom:2px solid var(--ink);background:#fff}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+.onglet{border:2px solid var(--ink);border-radius:999px;background:#fff;font-weight:600;padding:9px 16px;min-height:44px}
+.onglet[aria-current=page]{background:var(--ink);color:#fff}
+main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,3vw,40px) 56px}
+.fiche h2,.fiche h3{font-size:18px;margin:20px 0 8px}.fiche table{border-collapse:collapse;width:100%;font-size:13px}
+.fiche th,.fiche td{border:1px solid #CFC8F0;padding:6px 8px;text-align:left;vertical-align:top}
+.tableau{overflow-x:auto}
+table.tests{width:100%;border-collapse:collapse;min-width:760px}
+table.tests th{font-size:12px;color:var(--muted);text-align:left;padding:14px 16px}
+table.tests td{padding:14px 16px;border-top:2px solid var(--ink)}
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<script>
+'use strict';
+/* ====== Réglages ====== */
+const COOLDOWN_FOUINE_MIN = 10;   // délai minimum entre deux lancements manuels de Fouine
+const OBJECTIF_CONVERSION = 8;    // % d'inscrits par clic
+const OBJECTIF_INSCRITS = 150;
+
+/* ====== Équipe ====== */
+const EQUIPE = {
+  fouine:    { nom: 'Fouine',    couleur: '#2EC4B6', forme: 'radar', role: 'Repère les clients mécontents' },
+  loupe:     { nom: 'Loupe',     couleur: '#9B7BFF', forme: 'prof',  role: 'Fait le tri entre bonne idée et fausse bonne idée' },
+  etincelle: { nom: 'Étincelle', couleur: '#FF9F43', forme: 'fusee', role: "Vérifie que des gens veulent vraiment l'appli" },
+  phare:     { nom: 'Phare',     couleur: '#5AA9FF', forme: 'vigie', role: 'Surveille que tout tourne' }
+};
+
+/* ====== Utilitaires ====== */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const court = (t, n = 48) => { t = String(t || ''); return t.length > n ? t.slice(0, n) + '…' : t; };
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+const nombre = s => { const n = parseFloat(String(s).replace(',', '.')); return isNaN(n) ? 0 : n; };
+const stocke = {
+  lire(k, d) { try { const v = localStorage.getItem('cockpit_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  ecrire(k, v) { try { localStorage.setItem('cockpit_' + k, JSON.stringify(v)); } catch (e) {} },
+  oublier(k) { try { localStorage.removeItem('cockpit_' + k); } catch (e) {} }
+};
+const etatIdee = s => { const n = norm(s); return n.startsWith('valid') ? 'gardee' : n.startsWith('analys') ? 'analysee' : n.startsWith('rejet') ? 'rejetee' : 'atrier'; };
+const dateFr = d => { const m = String(d || '').match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : (d || '–'); };
+const slugDe = url => { const m = String(url || '').match(/\/([a-z0-9-]+)\/?$/i); return m ? m[1] : ''; };
+
+/* ====== Personnage ====== */
+function perso(cle, taille, endormi) {
+  const p = EQUIPE[cle], c = p.couleur;
+  const tete = {
+    radar: `<line x1="60" y1="30" x2="60" y2="14" stroke="#1B1730" stroke-width="4" stroke-linecap="round"/><path d="M44 14 Q60 -2 76 14" fill="none" stroke="#1B1730" stroke-width="4" stroke-linecap="round"/><path d="M50 10 Q60 2 70 10" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`,
+    prof: `<path d="M30 22 L60 10 L90 22 L60 34 Z" fill="#1B1730"/><line x1="86" y1="22" x2="86" y2="38" stroke="#1B1730" stroke-width="3"/><circle cx="86" cy="40" r="4" fill="${c}" stroke="#1B1730" stroke-width="2"/>`,
+    fusee: `<path d="M60 4 C70 14 70 24 60 32 C50 24 50 14 60 4 Z" fill="${c}" stroke="#1B1730" stroke-width="3"/><circle cx="60" cy="18" r="3" fill="#1B1730"/>`,
+    vigie: `<rect x="48" y="12" width="24" height="18" rx="9" fill="${c}" stroke="#1B1730" stroke-width="3"/><line x1="40" y1="16" x2="34" y2="12" stroke="#1B1730" stroke-width="3" stroke-linecap="round"/><line x1="80" y1="16" x2="86" y2="12" stroke="#1B1730" stroke-width="3" stroke-linecap="round"/>`
+  }[p.forme];
+  const visage = endormi
+    ? `<line x1="40" y1="60" x2="54" y2="60" stroke="#fff" stroke-width="3" stroke-linecap="round"/><line x1="66" y1="60" x2="80" y2="60" stroke="#fff" stroke-width="3" stroke-linecap="round"/><line x1="54" y1="73" x2="66" y2="73" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`
+    : `<rect x="41" y="52" width="12" height="14" rx="6" fill="#fff"/><rect x="67" y="52" width="12" height="14" rx="6" fill="#fff"/><path d="M50 72 Q60 78 70 72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 120 120" width="${taille}" height="${taille}" aria-hidden="true" style="flex:0 0 auto">${tete}
+<rect x="18" y="30" width="84" height="66" rx="22" fill="${c}" stroke="#1B1730" stroke-width="4"/><rect x="8" y="52" width="12" height="22" rx="6" fill="${c}" stroke="#1B1730" stroke-width="4"/><rect x="100" y="52" width="12" height="22" rx="6" fill="${c}" stroke="#1B1730" stroke-width="4"/>
+<rect x="30" y="42" width="60" height="40" rx="14" fill="#1B1730"/>${visage}<rect x="40" y="96" width="40" height="14" rx="5" fill="#1B1730"/></svg>`;
+}
+
+/* ====== État ====== */
+const S = {
+  cfg: stocke.lire('cfg', null), donnees: null, ecran: 'qg', filtre: 'atrier', message: null,
+  chargement: false, erreur: '', ficheChoisie: null, occupe: {}, clics: stocke.lire('clics', {})
+};
+const dire = (cle, texte) => { S.message = { cle, texte }; };
+
+/* ====== Appels à l'API (n8n) ====== */
+async function appel(action, extra = {}) {
+  const corps = new URLSearchParams({ payload: JSON.stringify({ key: S.cfg.key, action, ...extra }) });
+  const r = await fetch(S.cfg.api, { method: 'POST', body: corps });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401) { const err = new Error('cle'); err.cle = true; throw err; }
+  if (!r.ok || !j || j.ok === false) throw new Error((j && j.erreur) || ('Erreur ' + r.status));
+  return j;
+}
+async function charger() {
+  S.chargement = true; S.erreur = ''; rendu();
+  try { S.donnees = await appel('data'); }
+  catch (e) {
+    if (e.cle) { S.erreur = 'Clé refusée. Vérifie-la.'; S.cfg = null; stocke.oublier('cfg'); }
+    else S.erreur = "Impossible de joindre l'équipe. Vérifie l'adresse de l'API et que le workflow « Cockpit - API » est publié.";
+  }
+  S.chargement = false; rendu();
+}
+async function changerStatut(idee, statut, reponse) {
+  S.occupe['i' + idee.row] = true; rendu();
+  try {
+    await appel('statut', { row: idee.row, statut });
+    idee.statut = statut; S.message = reponse;
+  } catch (e) { dire('phare', "Je n'ai pas réussi à enregistrer ce changement. Réessaie dans un instant."); }
+  delete S.occupe['i' + idee.row]; rendu();
+}
+async function demanderTest(a) {
+  S.occupe['a' + a.row] = true; rendu();
+  try { await appel('lancer_test', { row: a.row }); a.test = 'Lancer'; dire('etincelle', `Je prépare la page de test pour « ${court(a.idee, 40)} ». Je t'envoie le lien sur Telegram dès qu'elle est en ligne, d'ici cinq minutes.`); }
+  catch (e) { dire('phare', "La demande de test n'est pas passée. Réessaie dans un instant."); }
+  delete S.occupe['a' + a.row]; rendu();
+}
+function attenteFouine() { return Math.max(0, stocke.lire('fouine_jusqua', 0) - Date.now()); }
+async function lancerFouine() {
+  if (attenteFouine() > 0) return;
+  S.occupe.fouine = true; rendu();
+  try {
+    await appel('lancer_scout');
+    stocke.ecrire('fouine_jusqua', Date.now() + COOLDOWN_FOUINE_MIN * 60000);
+    dire('fouine', "C'est parti, je fais le tour des 50 apps. Compte deux ou trois minutes : Telegram te préviendra, puis clique sur Actualiser.");
+    setTimeout(rendu, COOLDOWN_FOUINE_MIN * 60000 + 1000);
+  } catch (e) { dire('phare', "Fouine n'a pas pu partir. Vérifie que le workflow Scout accepte d'être lancé par le Cockpit."); }
+  delete S.occupe.fouine; rendu();
+}
+
+/* ====== Calculs ====== */
+function calculs() {
+  const d = S.donnees || { idees: [], analyses: [], inscriptions: {}, inscriptions_7j: 0 };
+  const idees = d.idees.map(i => ({ ...i, etat: etatIdee(i.statut) }));
+  const par = e => idees.filter(i => i.etat === e);
+  const tests = d.analyses.filter(a => a.landing).map(a => {
+    const slug = slugDe(a.landing), inscrits = d.inscriptions[slug] || 0, clics = nombre(S.clics[slug] || 0);
+    return { ...a, slug, inscrits, clics, conv: clics > 0 ? Math.round(1000 * inscrits / clics) / 10 : null };
+  });
+  const enAttenteTest = d.analyses.filter(a => norm(a.test) === 'lancer' && !a.landing);
+  const derniere = l => l.map(x => x.date).filter(Boolean).sort().pop();
+  return { d, idees, par, tests, enAttenteTest, derniereIdee: derniere(d.idees), derniereAnalyse: derniere(d.analyses) };
+}
+
+/* ====== Écrans ====== */
+function ecranConnexion() {
+  return `<main style="max-width:520px"><div class="carte" style="padding:28px">
+<div style="display:flex;gap:12px;justify-content:center;margin-bottom:12px">${perso('fouine', 64)}${perso('loupe', 64)}${perso('etincelle', 64)}${perso('phare', 64)}</div>
+<h1 style="text-align:center;margin:0 0 6px">Le QG de l'équipe</h1>
+<p style="text-align:center;color:var(--muted);margin:0 0 20px">Connecte-toi pour retrouver Fouine, Loupe, Étincelle et Phare.</p>
+${S.erreur ? `<p role="alert" class="bulle" style="background:#FFE3E0">${esc(S.erreur)}</p>` : ''}
+<form id="connexion" style="display:flex;flex-direction:column;gap:12px">
+<label for="api" style="font-weight:600">Adresse de l'API (URL de production du webhook)</label>
+<input id="api" name="api" type="url" required placeholder="https://….app.n8n.cloud/webhook/cockpit" style="padding:12px;border:2px solid var(--ink);border-radius:12px">
+<label for="cle" style="font-weight:600">Clé d'accès</label>
+<input id="cle" name="cle" type="password" required autocomplete="current-password" style="padding:12px;border:2px solid var(--ink);border-radius:12px">
+<button class="btn noir" type="submit">Entrer au QG</button>
+</form>
+<p style="font-size:12px;color:var(--muted);margin:16px 0 0">L'adresse et la clé restent enregistrées dans ce navigateur uniquement.</p>
+</div></main>`;
+}
+
+function enTete() {
+  const onglets = [['qg', 'QG'], ['pistes', 'Pistes de Fouine'], ['avis', 'Avis de Loupe'], ['tests', "Tests d'Étincelle"]];
+  return `<header><div style="display:flex;align-items:center;gap:10px">${perso('fouine', 40)}<span class="titre" style="font-weight:700;font-size:24px">Le QG</span></div>
+<nav aria-label="Navigation">${onglets.map(([k, l]) => `<button class="onglet" data-ecran="${k}" ${S.ecran === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}
+<button class="onglet" data-action="actualiser" ${S.chargement ? 'disabled' : ''}>${S.chargement ? 'Chargement…' : 'Actualiser'}</button>
+<button class="onglet" data-action="deconnexion">Se déconnecter</button></nav></header>`;
+}
+
+function bandeau() {
+  if (S.erreur) return `<div role="alert" class="carte" style="padding:14px 18px;margin-bottom:24px;background:#FFE3E0;display:flex;gap:12px;align-items:center">${perso('phare', 48)}<p style="margin:0"><strong>Phare :</strong> ${esc(S.erreur)}</p></div>`;
+  if (!S.message) return '';
+  const p = EQUIPE[S.message.cle];
+  return `<div role="status" class="carte" style="padding:12px 16px;margin-bottom:24px;display:flex;gap:14px;align-items:center">${perso(S.message.cle, 52)}
+<p style="margin:0;flex:1 1 auto"><strong>${p.nom} :</strong> ${esc(S.message.texte)}</p><button class="lien" data-action="fermer" aria-label="Fermer le message" style="font-size:22px;min-width:44px;min-height:44px">×</button></div>`;
+}
+
+function intro(cle, texte) {
+  return `<div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap">${perso(cle, 88)}
+<div class="carte" style="flex:1 1 320px;padding:14px 18px;border-radius:18px;box-shadow:4px 4px 0 var(--ink)"><strong class="titre" style="font-size:18px">${EQUIPE[cle].nom}</strong><p style="margin:4px 0 0">${texte}</p></div></div>`;
+}
+
+function boutonFouine(classe = 'btn noir') {
+  const reste = attenteFouine();
+  if (S.occupe.fouine) return `<button class="${classe}" disabled>Fouine se prépare…</button>`;
+  if (reste > 0) return `<button class="${classe}" disabled>Fouine est déjà en route (${Math.ceil(reste / 60000)} min)</button>`;
+  return `<button class="${classe}" data-action="fouine">Lancer Fouine maintenant</button>`;
+}
+
+function ecranQG(c) {
+  const aTrier = c.par('atrier'), gardees = c.par('gardee');
+  const top = [...aTrier].sort((a, b) => nombre(b.note) - nombre(a.note))[0];
+  const dernierAvis = [...c.d.analyses].pop();
+  const fiches = [
+    { cle: 'fouine', dit: aTrier.length ? `J'ai ${aTrier.length > 1 ? aTrier.length + ' pistes' : 'une piste'} pour toi. Celle que je préfère : « ${court(top.idee)} ».` : "Tu as tout trié, merci. Je refais un tour lundi matin, ou plus tôt si tu me lances.",
+      humeur: aTrier.length ? ['Attend ton avis', '#FFE066'] : ['Disponible', '#E8E4FF'],
+      l1: `Dernières pistes : ${dateFr(c.derniereIdee)}`, l2: 'Prochain tour automatique : lundi, 8 h',
+      boutons: `<button class="btn noir" data-ecran="pistes">Voir ses pistes</button>${boutonFouine('btn')}` },
+    { cle: 'loupe', dit: gardees.length ? `Je regarde « ${court(gardees[0].idee)} » de près. Tu as mon avis d'ici quelques minutes.` : 'Garde une piste de Fouine, et je te dis franchement si elle tient la route.',
+      humeur: gardees.length ? ['Concentrée', '#C9F2EE'] : ['Disponible', '#E8E4FF'],
+      l1: `Analyses rendues : ${c.d.analyses.length}`, l2: dernierAvis ? `Dernier avis : ${esc(dernierAvis.verdict)} (${esc(dernierAvis.score)}/10)` : 'Pas encore d\'avis',
+      boutons: `<button class="btn noir" data-ecran="avis">Voir ses analyses</button>` },
+    { cle: 'etincelle', dit: c.enAttenteTest.length ? "Je prépare une page de test. Le lien arrive sur Telegram dès qu'elle est en ligne." : c.tests.length ? `${c.tests.length > 1 ? c.tests.length + ' pages sont' : 'Une page est'} en ligne. Je te préviens dès que quelqu'un s'inscrit.` : "Choisis une analyse qui te plaît, je monte la page de test.",
+      humeur: c.tests.length || c.enAttenteTest.length ? ['Test en cours', '#FFD8B0'] : ['Disponible', '#E8E4FF'],
+      l1: `Pages en ligne : ${c.tests.length}`, l2: `Inscriptions sur 7 jours : ${c.d.inscriptions_7j}`,
+      boutons: `<button class="btn noir" data-ecran="tests">Voir les tests</button>` },
+    { cle: 'phare', dit: "Si quelqu'un a un souci, tu le sauras tout de suite sur Telegram. Ici, je te dis juste si le QG arrive à joindre l'équipe.",
+      humeur: S.erreur ? ['Problème de connexion', '#FFB4AB'] : ['Tout va bien', '#C9F2EE'],
+      l1: `Dernière actualisation : ${c.d.maj ? new Date(c.d.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '–'}`, l2: 'Garde un œil sur Fouine, Loupe et Étincelle', boutons: '' }
+  ];
+  return `<h1 style="margin:0;font-size:clamp(30px,4vw,44px)">Ton équipe tourne. Tu gardes la main.</h1>
+<p style="margin:8px 0 20px;font-size:16px;color:var(--muted)">Fouine cherche, Loupe tranche, Étincelle teste, Phare veille. Les décisions, c'est toi.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px">
+<button class="btn jaune" data-ecran="pistes">${aTrier.length} piste${aTrier.length > 1 ? 's attendent' : ' attend'} ton avis</button>
+<button class="btn" data-ecran="avis">${c.d.analyses.length} analyse${c.d.analyses.length > 1 ? 's' : ''} à lire</button></div>
+<div class="grille">${fiches.map(f => `<article class="carte" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:14px">${perso(f.cle, 96)}<div><h2 style="margin:0;font-size:24px">${EQUIPE[f.cle].nom}</h2><div style="font-size:13px;color:var(--muted)">${EQUIPE[f.cle].role}</div>
+<span class="pastille" style="margin-top:6px;background:${f.humeur[1]}">${f.humeur[0]}</span></div></div>
+<div class="bulle">« ${esc(f.dit)} »</div><div style="font-size:13px;color:var(--muted)">${f.l1}<br>${f.l2}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:auto">${f.boutons}</div></article>`).join('')}</div>`;
+}
+
+function ecranPistes(c) {
+  const filtres = [['atrier', 'À trier'], ['gardee', 'Gardées'], ['analysee', 'Analysées'], ['rejetee', 'Rejetées']];
+  const liste = c.par(S.filtre).sort((a, b) => nombre(b.note) - nombre(a.note));
+  const pire = [...c.idees].sort((a, b) => nombre(b.pct) - nombre(a.pct))[0];
+  return intro('fouine', `J'ai lu les avis des clients mécontents sur les 50 apps payantes qui se vendent le mieux.${pire ? ` Celle qui m'a frappée : ${esc(pire.app)}, avec ${esc(pire.pct)} % de clients mécontents.` : ''} Garde ce qui t'intéresse, Loupe regardera de plus près.`) +
+  `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center">${filtres.map(([k, l]) => `<button class="onglet" data-filtre="${k}" ${S.filtre === k ? 'aria-current="page"' : ''}>${l} (${c.par(k).length})</button>`).join('')}
+<span style="flex:1"></span>${boutonFouine('btn orange')}</div>
+${liste.length ? '' : `<p class="bulle">Rien ici pour le moment.</p>`}
+<div class="grille">${liste.map(i => {
+    const occ = S.occupe['i' + i.row] ? 'disabled' : '';
+    const actions = i.etat === 'atrier'
+      ? `<div style="display:flex;gap:8px;margin-top:6px"><button class="btn violet" style="flex:1" data-garder="${i.row}" ${occ}>Garder</button><button class="btn" style="flex:1" data-rejeter="${i.row}" ${occ}>Rejeter</button></div>`
+      : i.etat === 'gardee' ? `<div style="font-weight:700;font-size:13px">Loupe s'en occupe</div>`
+      : i.etat === 'analysee' ? `<button class="lien" data-ecran="avis" style="align-self:flex-start">Lire l'avis de Loupe →</button>`
+      : `<button class="lien" data-retrier="${i.row}" style="align-self:flex-start" ${occ}>Remettre à trier</button>`;
+    return `<article class="carte" style="padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:none">
+<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-size:12px;font-weight:600;color:var(--muted)">Face à ${esc(i.app || '–')} · ${dateFr(i.date)}</span>
+<span class="titre" style="font-weight:700;font-size:20px;background:var(--jaune);border:2px solid var(--ink);border-radius:12px;padding:2px 10px">${esc(i.note || '–')}/10</span></div>
+<h3 style="margin:0;font-size:15px;font-family:Inter,sans-serif">${esc(i.idee)}</h3><p style="margin:0;font-size:13px;color:var(--muted)">${esc(i.probleme)}</p>
+<div style="font-size:12px;font-weight:600">${esc(i.pct || '–')} % d'avis négatifs · ${esc(i.nb_avis || '–')} avis</div>${actions}</article>`;
+  }).join('')}</div>`;
+}
+
+function markdown(md) {
+  const lignes = esc(md).split('\n'); let html = '', i = 0;
+  const inline = t => t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  while (i < lignes.length) {
+    const l = lignes[i];
+    if (/^\s*\|/.test(l)) {
+      const rows = []; while (i < lignes.length && /^\s*\|/.test(lignes[i])) rows.push(lignes[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(x => inline(x.trim()));
+      const corps = rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r));
+      html += `<div class="tableau"><table><thead><tr>${cells(corps[0] || '').map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${corps.slice(1).map(r => `<tr>${cells(r).map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+      const items = []; while (i < lignes.length && /^\s*([-*]|\d+\.)\s+/.test(lignes[i])) items.push(lignes[i++].replace(/^\s*([-*]|\d+\.)\s+/, ''));
+      html += `<ul>${items.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`; continue;
+    }
+    const h = l.match(/^(#{1,4})\s+(.*)/);
+    if (h) html += `<h3>${inline(h[2])}</h3>`; else if (l.trim()) html += `<p>${inline(l)}</p>`;
+    i++;
+  }
+  return html;
+}
+
+function couleurVerdict(v) { const n = norm(v); return n.startsWith('go') ? '#B7F0C8' : n.startsWith('no') ? '#FF8A80' : '#FFD8B0'; }
+
+function ecranAvis(c) {
+  const liste = [...c.d.analyses].reverse();
+  if (!liste.length) return intro('loupe', "Je n'ai encore rien analysé. Garde une piste de Fouine et je m'y mets.");
+  const a = liste.find(x => x.row === S.ficheChoisie) || liste[0];
+  const nv = norm(a.verdict);
+  const avisLoupe = nv.startsWith('go') ? "Celle-ci, j'y crois. Les chiffres tiennent : je te conseille de la tester avant de coder."
+    : nv.startsWith('no') ? `Pour « ${court(a.idee, 40)} », honnêtement, je n'irais pas. Les raisons sont dans mon analyse.`
+    : `« ${court(a.idee, 40)} » mérite qu'on creuse, mais un ou deux points me gênent. Regarde le détail du score.`;
+  const testFait = a.landing ? `<a class="btn" href="${esc(a.landing)}" target="_blank" rel="noopener">Voir la page de test</a>`
+    : norm(a.test) === 'lancer' ? `<button class="btn" disabled>Étincelle prépare la page…</button>`
+    : `<button class="btn orange" data-test="${a.row}" ${S.occupe['a' + a.row] ? 'disabled' : ''}>Demander un test à Étincelle</button>`;
+  return intro('loupe', esc(avisLoupe)) + `<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start">
+<div style="flex:1 1 260px;display:flex;flex-direction:column;gap:10px">${liste.map(x => `<button data-fiche="${x.row}" class="carte" style="text-align:left;padding:14px;box-shadow:${x.row === a.row ? '4px 4px 0 var(--ink)' : 'none'};border-radius:16px">
+<span style="display:block;font-size:12px;color:var(--muted)">${dateFr(x.date)} · Face à ${esc(x.app)}</span><span style="display:block;font-weight:700;margin:4px 0 8px">${esc(court(x.idee, 60))}</span>
+<span class="pastille" style="background:${couleurVerdict(x.verdict)}">${esc(x.verdict)} · ${esc(x.score)}/10</span></button>`).join('')}</div>
+<article class="carte fiche" style="flex:3 1 440px;min-width:0;padding:24px">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start"><div><div style="font-size:13px;color:var(--muted)">${dateFr(a.date)} · Face à ${esc(a.app)}</div><h2 style="margin:6px 0 0;font-size:24px">${esc(a.idee)}</h2></div>
+<span class="titre pastille" style="font-size:16px;padding:6px 14px;background:${couleurVerdict(a.verdict)}">${esc(a.verdict)} · ${esc(a.score)}/10</span></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0">
+${[['Concurrents', a.nb_concurrents], ['Prix conseillé', a.prix], ['Effort estimé', a.effort ? a.effort + ' sem.' : '']].map(([l, v]) => `<div style="border:2px solid var(--ink);border-radius:14px;padding:12px"><div style="font-size:12px;color:var(--muted)">${l}</div><div class="titre" style="font-weight:700;font-size:20px">${esc(v || '–')}</div></div>`).join('')}</div>
+<details open><summary style="font-weight:700;cursor:pointer;min-height:32px">Analyse complète de Loupe</summary>${markdown(a.fiche)}</details>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">${testFait}</div></article></div>`;
+}
+
+function ecranTests(c) {
+  const texte = c.tests.length ? `Dès que ta pub tourne, note-moi le nombre de clics et je te dis où on en est. Pour que ça vaille le coup, vise ${OBJECTIF_CONVERSION} % d'inscrits et au moins ${OBJECTIF_INSCRITS} personnes.`
+    : "Aucune page en ligne pour l'instant. Depuis une analyse de Loupe, clique sur « Demander un test à Étincelle ».";
+  return intro('etincelle', esc(texte)) + (c.tests.length ? `<div class="carte tableau" style="box-shadow:none;border-radius:20px"><table class="tests">
+<thead><tr><th>Page</th><th>Idée</th><th>Inscriptions</th><th>Clics pub</th><th>Conversion</th><th>Verdict du test</th></tr></thead><tbody>
+${c.tests.map(t => {
+    const ok = t.conv !== null && t.conv >= OBJECTIF_CONVERSION && t.inscrits >= OBJECTIF_INSCRITS;
+    const etat = t.conv === null ? 'Saisis les clics' : ok ? 'Objectif atteint' : t.conv >= OBJECTIF_CONVERSION ? 'Bon taux, pas encore assez d\'inscrits' : 'En dessous de l\'objectif';
+    return `<tr><td><a href="${esc(t.landing)}" target="_blank" rel="noopener">${esc(t.slug)}</a></td><td>${esc(court(t.idee, 50))}</td>
+<td class="titre" style="font-weight:700;font-size:18px">${t.inscrits}</td>
+<td><label class="sr" for="c-${esc(t.slug)}">Clics pub pour ${esc(t.slug)}</label><input id="c-${esc(t.slug)}" data-clics="${esc(t.slug)}" type="number" min="0" inputmode="numeric" value="${t.clics || ''}" style="width:100px;padding:8px;border:2px solid var(--ink);border-radius:10px"></td>
+<td class="titre" style="font-weight:700;font-size:18px">${t.conv === null ? '–' : String(t.conv).replace('.', ',') + ' %'}</td><td><span class="pastille" style="background:${ok ? '#B7F0C8' : t.conv === null ? '#E8E4FF' : '#FFD8B0'}">${etat}</span></td></tr>`;
+  }).join('')}</tbody></table></div><p style="font-size:12px;color:var(--muted)">Les clics sont mémorisés sur cet appareil uniquement.</p>` : '');
+}
+
+/* ====== Rendu et événements ====== */
+function rendu() {
+  const app = document.getElementById('app');
+  if (!S.cfg) { app.innerHTML = ecranConnexion(); return; }
+  if (!S.donnees) { app.innerHTML = enTete() + `<main>${bandeau()}<div style="display:flex;gap:16px;align-items:center">${perso('phare', 72)}<p class="bulle" style="margin:0">${S.chargement ? 'Je rassemble l\'équipe…' : 'Aucune donnée pour le moment.'}</p></div></main>`; return; }
+  const c = calculs();
+  const corps = { qg: ecranQG, pistes: ecranPistes, avis: ecranAvis, tests: ecranTests }[S.ecran](c);
+  app.innerHTML = enTete() + `<main>${bandeau()}${corps}</main>`;
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'connexion') return;
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const api = String(f.get('api') || '').trim(), key = String(f.get('cle') || '').trim();
+  if (!/^https:\/\//.test(api)) { S.erreur = "L'adresse doit commencer par https://"; rendu(); return; }
+  S.cfg = { api, key }; stocke.ecrire('cfg', S.cfg); S.erreur = ''; charger();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const c = S.donnees ? calculs() : null;
+  const idee = row => c.idees.find(i => i.row === Number(row)) && S.donnees.idees.find(i => i.row === Number(row));
+  if (b.dataset.ecran) { S.ecran = b.dataset.ecran; S.message = null; rendu(); window.scrollTo(0, 0); }
+  else if (b.dataset.filtre) { S.filtre = b.dataset.filtre; rendu(); }
+  else if (b.dataset.fiche) { S.ficheChoisie = Number(b.dataset.fiche); rendu(); }
+  else if (b.dataset.garder) { const i = idee(b.dataset.garder); if (i) changerStatut(i, 'Validée', { cle: 'loupe', texte: `Je regarde « ${court(i.idee, 40)} » de près. Tu as mon avis dans quelques minutes.` }); }
+  else if (b.dataset.rejeter) { const i = idee(b.dataset.rejeter); if (i) changerStatut(i, 'Rejetée', { cle: 'fouine', texte: 'Compris, je laisse tomber cette piste. Tu ne la reverras pas.' }); }
+  else if (b.dataset.retrier) { const i = idee(b.dataset.retrier); if (i) changerStatut(i, 'À revoir', { cle: 'fouine', texte: 'Je la remets sur la pile, tu y rejettes un œil plus tard.' }); }
+  else if (b.dataset.test) { const a = S.donnees.analyses.find(x => x.row === Number(b.dataset.test)); if (a) demanderTest(a); }
+  else if (b.dataset.action === 'fouine') lancerFouine();
+  else if (b.dataset.action === 'actualiser') { S.message = null; charger(); }
+  else if (b.dataset.action === 'fermer') { S.message = null; rendu(); }
+  else if (b.dataset.action === 'deconnexion') { stocke.oublier('cfg'); S.cfg = null; S.donnees = null; rendu(); }
+});
+document.addEventListener('change', e => {
+  const slug = e.target.dataset && e.target.dataset.clics; if (!slug) return;
+  S.clics[slug] = Math.max(0, nombre(e.target.value)); stocke.ecrire('clics', S.clics); rendu();
+});
+rendu(); if (S.cfg) charger();
+</script>
+</body>
+</html>
