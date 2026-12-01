@@ -56,6 +56,11 @@ const EQUIPE = {
   phare:     { nom: 'Phare',     couleur: '#5AA9FF', forme: 'vigie', role: 'Surveille que tout tourne' }
 };
 
+const ECLAIREURS = {
+  apps: { nom: 'Apps mobiles', court: 'Apps', desc: "Avis négatifs du Top 50 des apps payantes de l'App Store", onglet: 'idees', rythme: 'Chaque lundi, 8 h' },
+  web:  { nom: 'Web & SaaS', court: 'Web', desc: 'Besoins exprimés sur le web pour des logiciels en ligne', onglet: 'web', rythme: 'Chaque mercredi, 8 h' },
+  fba:  { nom: 'Amazon FBA', court: 'Amazon', desc: 'Niches produits Amazon.fr, avec contraintes de poids, taille et marge', onglet: 'fba', rythme: 'À la demande' }
+};
 /* ====== Utilitaires ====== */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const court = (t, n = 48) => { t = String(t || ''); return t.length > n ? t.slice(0, n) + '…' : t; };
@@ -89,7 +94,7 @@ function perso(cle, taille, endormi) {
 
 /* ====== État ====== */
 const S = {
-  cfg: stocke.lire('cfg', null), donnees: null, ecran: 'qg', filtre: 'atrier', message: null,
+  cfg: stocke.lire('cfg', null), donnees: null, ecran: 'qg', filtre: 'atrier', message: null, eclaireur: stocke.lire('eclaireur', 'apps'),
   chargement: false, erreur: '', ficheChoisie: null, occupe: {}
 };
 const dire = (cle, texte) => { S.message = { cle, texte }; };
@@ -112,10 +117,10 @@ async function charger() {
   }
   S.chargement = false; rendu();
 }
-async function changerStatut(idee, statut, reponse) {
+async function changerStatut(idee, statut, reponse, onglet = 'idees') {
   S.occupe['i' + idee.row] = true; rendu();
   try {
-    await appel('statut', { row: idee.row, statut });
+    await appel('statut', { row: idee.row, statut, onglet });
     idee.statut = statut; S.message = reponse;
   } catch (e) { dire('phare', "Je n'ai pas réussi à enregistrer ce changement. Réessaie dans un instant."); }
   delete S.occupe['i' + idee.row]; rendu();
@@ -126,23 +131,31 @@ async function demanderTest(a) {
   catch (e) { dire('phare', "La demande de test n'est pas passée. Réessaie dans un instant."); }
   delete S.occupe['a' + a.row]; rendu();
 }
-function attenteFouine() { return Math.max(0, stocke.lire('fouine_jusqua', 0) - Date.now()); }
-async function lancerFouine() {
-  if (attenteFouine() > 0) return;
-  S.occupe.fouine = true; rendu();
+function attenteFouine(sc = S.eclaireur) { return Math.max(0, stocke.lire('fouine_jusqua_' + sc, 0) - Date.now()); }
+const DEPARTS = {
+  apps: "C'est parti, je fais le tour des 50 apps payantes. Compte deux ou trois minutes : Telegram te préviendra, puis clique sur Actualiser.",
+  web: "Je pars fouiller le web à la recherche de besoins de logiciels. Compte trois à cinq minutes : Telegram te préviendra, puis clique sur Actualiser.",
+  fba: "Je pars explorer les niches Amazon.fr avec tes contraintes. Telegram te préviendra dès que j'ai fini, puis clique sur Actualiser."
+};
+async function lancerFouine(sc = S.eclaireur) {
+  if (attenteFouine(sc) > 0) return;
+  S.occupe['fouine_' + sc] = true; rendu();
   try {
-    await appel('lancer_scout');
-    stocke.ecrire('fouine_jusqua', Date.now() + COOLDOWN_FOUINE_MIN * 60000);
-    dire('fouine', "C'est parti, je fais le tour des 50 apps. Compte deux ou trois minutes : Telegram te préviendra, puis clique sur Actualiser.");
+    await appel('lancer_scout', { scout: sc });
+    stocke.ecrire('fouine_jusqua_' + sc, Date.now() + COOLDOWN_FOUINE_MIN * 60000);
+    dire('fouine', DEPARTS[sc]);
     setTimeout(rendu, COOLDOWN_FOUINE_MIN * 60000 + 1000);
-  } catch (e) { dire('phare', "Fouine n'a pas pu partir. Vérifie que le workflow Scout accepte d'être lancé par le Cockpit."); }
-  delete S.occupe.fouine; rendu();
+  } catch (e) {
+    dire('phare', /pas encore branché/.test(e.message) ? `L'éclaireur ${ECLAIREURS[sc].nom} n'est pas encore branché dans l'API du Cockpit.` : `Fouine (${ECLAIREURS[sc].nom}) n'a pas pu partir. Vérifie que son workflow accepte d'être lancé par le Cockpit.`);
+  }
+  delete S.occupe['fouine_' + sc]; rendu();
 }
 
 /* ====== Calculs ====== */
 function calculs() {
-  const d = S.donnees || { idees: [], analyses: [], inscriptions: {}, inscriptions_7j: 0 };
+  const d = { idees: [], analyses: [], inscriptions: {}, inscriptions_7j: 0, web: [], fba: [], ...(S.donnees || {}) };
   const idees = d.idees.map(i => ({ ...i, etat: etatIdee(i.statut) }));
+  const listes = { apps: idees, web: (d.web || []).map(i => ({ ...i, etat: etatIdee(i.statut) })), fba: (d.fba || []).map(i => ({ ...i, etat: etatIdee(i.statut) })) };
   const par = e => idees.filter(i => i.etat === e);
   const tests = d.analyses.filter(a => a.landing).map(a => {
     const slug = slugDe(a.landing), inscrits = d.inscriptions[slug] || 0, clics = nombre(a.clics || 0);
@@ -150,7 +163,7 @@ function calculs() {
   });
   const enAttenteTest = d.analyses.filter(a => norm(a.test) === 'lancer' && !a.landing);
   const derniere = l => l.map(x => x.date).filter(Boolean).sort().pop();
-  return { d, idees, par, tests, enAttenteTest, derniereIdee: derniere(d.idees), derniereAnalyse: derniere(d.analyses) };
+  return { d, idees, par, listes, tests, enAttenteTest, derniereIdee: derniere(d.idees), derniereAnalyse: derniere(d.analyses) };
 }
 
 /* ====== Écrans ====== */
@@ -192,11 +205,11 @@ function intro(cle, texte) {
 <div class="carte" style="flex:1 1 320px;padding:14px 18px;border-radius:18px;box-shadow:4px 4px 0 var(--ink)"><strong class="titre" style="font-size:18px">${EQUIPE[cle].nom}</strong><p style="margin:4px 0 0">${texte}</p></div></div>`;
 }
 
-function boutonFouine(classe = 'btn noir') {
-  const reste = attenteFouine();
-  if (S.occupe.fouine) return `<button class="${classe}" disabled>Fouine se prépare…</button>`;
+function boutonFouine(classe = 'btn noir', sc = S.eclaireur) {
+  const reste = attenteFouine(sc);
+  if (S.occupe['fouine_' + sc]) return `<button class="${classe}" disabled>Fouine se prépare…</button>`;
   if (reste > 0) return `<button class="${classe}" disabled>Fouine est déjà en route (${Math.ceil(reste / 60000)} min)</button>`;
-  return `<button class="${classe}" data-action="fouine">Lancer Fouine maintenant</button>`;
+  return `<button class="${classe}" data-action="fouine" data-scout="${sc}">Lancer « ${ECLAIREURS[sc].court} » maintenant</button>`;
 }
 
 function ecranQG(c) {
@@ -204,10 +217,12 @@ function ecranQG(c) {
   const top = [...aTrier].sort((a, b) => nombre(b.note) - nombre(a.note))[0];
   const dernierAvis = [...c.d.analyses].pop();
   const fiches = [
-    { cle: 'fouine', dit: aTrier.length ? `J'ai ${aTrier.length > 1 ? aTrier.length + ' pistes' : 'une piste'} pour toi. Celle que je préfère : « ${court(top.idee)} ».` : "Tu as tout trié, merci. Je refais un tour lundi matin, ou plus tôt si tu me lances.",
-      humeur: aTrier.length ? ['Attend ton avis', '#FFE066'] : ['Disponible', '#E8E4FF'],
-      l1: `Dernières pistes : ${dateFr(c.derniereIdee)}`, l2: 'Prochain tour automatique : lundi, 8 h',
-      boutons: `<button class="btn noir" data-ecran="pistes">Voir ses pistes</button>${boutonFouine('btn')}` },
+    { cle: 'fouine', dit: (() => { const n = Object.values(c.listes).reduce((t, l) => t + l.filter(i => i.etat === 'atrier').length, 0);
+        return n ? `J'ai ${n > 1 ? n + ' pistes' : 'une piste'} à te montrer, tous terrains confondus.${top ? ` Côté apps, ma préférée : « ${court(top.idee)} ».` : ''}` : "Tu as tout trié, merci. Choisis un terrain et je repars quand tu veux."; })(),
+      humeur: Object.values(c.listes).some(l => l.some(i => i.etat === 'atrier')) ? ['Attend ton avis', '#FFE066'] : ['Disponible', '#E8E4FF'],
+      l1: 'Terrains : ' + Object.entries(c.listes).map(([k, l]) => `${ECLAIREURS[k].court} (${l.filter(i => i.etat === 'atrier').length})`).join(' · '),
+      l2: 'Apps : lundi 8 h · Web : mercredi 8 h · Amazon : à la demande',
+      boutons: `<button class="btn noir" data-ecran="pistes">Choisir un terrain</button>` },
     { cle: 'loupe', dit: gardees.length ? `Je regarde « ${court(gardees[0].idee)} » de près. Tu as mon avis d'ici quelques minutes.` : 'Garde une piste de Fouine, et je te dis franchement si elle tient la route.',
       humeur: gardees.length ? ['Concentrée', '#C9F2EE'] : ['Disponible', '#E8E4FF'],
       l1: `Analyses rendues : ${c.d.analyses.length}`, l2: dernierAvis ? `Dernier avis : ${esc(dernierAvis.verdict)} (${esc(dernierAvis.score)}/10)` : 'Pas encore d\'avis',
@@ -232,27 +247,60 @@ function ecranQG(c) {
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:auto">${f.boutons}</div></article>`).join('')}</div>`;
 }
 
-function ecranPistes(c) {
-  const filtres = [['atrier', 'À trier'], ['gardee', 'Gardées'], ['analysee', 'Analysées'], ['rejetee', 'Rejetées']];
-  const liste = c.par(S.filtre).sort((a, b) => nombre(b.note) - nombre(a.note));
-  const pire = [...c.idees].sort((a, b) => nombre(b.pct) - nombre(a.pct))[0];
-  return intro('fouine', `J'ai lu les avis des clients mécontents sur les 50 apps payantes qui se vendent le mieux.${pire ? ` Celle qui m'a frappée : ${esc(pire.app)}, avec ${esc(pire.pct)} % de clients mécontents.` : ''} Garde ce qui t'intéresse, Loupe regardera de plus près.`) +
-  `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center">${filtres.map(([k, l]) => `<button class="onglet" data-filtre="${k}" ${S.filtre === k ? 'aria-current="page"' : ''}>${l} (${c.par(k).length})</button>`).join('')}
-<span style="flex:1"></span>${boutonFouine('btn orange')}</div>
-${liste.length ? '' : `<p class="bulle">Rien ici pour le moment.</p>`}
-<div class="grille">${liste.map(i => {
-    const occ = S.occupe['i' + i.row] ? 'disabled' : '';
-    const actions = i.etat === 'atrier'
-      ? `<div style="display:flex;gap:8px;margin-top:6px"><button class="btn violet" style="flex:1" data-garder="${i.row}" ${occ}>Garder</button><button class="btn" style="flex:1" data-rejeter="${i.row}" ${occ}>Rejeter</button></div>`
-      : i.etat === 'gardee' ? `<div style="font-weight:700;font-size:13px">Loupe s'en occupe</div>`
-      : i.etat === 'analysee' ? `<button class="lien" data-ecran="avis" style="align-self:flex-start">Lire l'avis de Loupe →</button>`
-      : `<button class="lien" data-retrier="${i.row}" style="align-self:flex-start" ${occ}>Remettre à trier</button>`;
-    return `<article class="carte" style="padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:none">
-<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-size:12px;font-weight:600;color:var(--muted)">Face à ${esc(i.app || '–')} · ${dateFr(i.date)}</span>
-<span class="titre" style="font-weight:700;font-size:20px;background:var(--jaune);border:2px solid var(--ink);border-radius:12px;padding:2px 10px">${esc(i.note || '–')}/10</span></div>
+function carteApps(i, occ) {
+  const actions = i.etat === 'atrier'
+    ? `<div style="display:flex;gap:8px;margin-top:6px"><button class="btn violet" style="flex:1" data-garder="${i.row}" ${occ}>Garder</button><button class="btn" style="flex:1" data-rejeter="${i.row}" ${occ}>Rejeter</button></div>`
+    : i.etat === 'gardee' ? `<div style="font-weight:700;font-size:13px">Loupe s'en occupe</div>`
+    : i.etat === 'analysee' ? `<button class="lien" data-ecran="avis" style="align-self:flex-start">Lire l'avis de Loupe →</button>`
+    : `<button class="lien" data-retrier="${i.row}" style="align-self:flex-start" ${occ}>Remettre à trier</button>`;
+  return `<span style="font-size:12px;font-weight:600;color:var(--muted)">Face à ${esc(i.app || '–')} · ${dateFr(i.date)}</span>
 <h3 style="margin:0;font-size:15px;font-family:Inter,sans-serif">${esc(i.idee)}</h3><p style="margin:0;font-size:13px;color:var(--muted)">${esc(i.probleme)}</p>
-<div style="font-size:12px;font-weight:600">${esc(i.pct || '–')} % d'avis négatifs · ${esc(i.nb_avis || '–')} avis</div>${actions}</article>`;
-  }).join('')}</div>`;
+<div style="font-size:12px;font-weight:600">${esc(i.pct || '–')} % d'avis négatifs · ${esc(i.nb_avis || '–')} avis</div>${actions}`;
+}
+function actionsSimples(i, occ) {
+  return i.etat === 'atrier'
+    ? `<div style="display:flex;gap:8px;margin-top:6px"><button class="btn violet" style="flex:1" data-garder="${i.row}" ${occ}>Garder</button><button class="btn" style="flex:1" data-rejeter="${i.row}" ${occ}>Rejeter</button></div>`
+    : i.etat === 'gardee' ? `<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;font-size:13px">Dans ta short-list</span><button class="lien" data-retrier="${i.row}" ${occ}>Retirer</button></div>`
+    : `<button class="lien" data-retrier="${i.row}" style="align-self:flex-start" ${occ}>Remettre à trier</button>`;
+}
+function carteWeb(i, occ) {
+  const liens = String(i.sources || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u)).slice(0, 3)
+    .map((u, k) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">source ${k + 1}</a>`).join(' · ');
+  return `<span style="font-size:12px;font-weight:600;color:var(--muted)">${esc(i.cible || '–')} · ${dateFr(i.date)}</span>
+<h3 style="margin:0;font-size:15px;font-family:Inter,sans-serif">${esc(i.idee)}</h3><p style="margin:0;font-size:13px;color:var(--muted)">${esc(i.probleme)}</p>
+<div style="font-size:12px;font-weight:600">💶 ${esc(i.prix || '–')} · Existe déjà : ${esc(i.concurrents || '–')}</div>${liens ? `<div style="font-size:12px">${liens}</div>` : ''}${actionsSimples(i, occ)}`;
+}
+function carteFba(i, occ) {
+  const pastille = (l, v) => v ? `<span style="font-size:12px;border:2px solid var(--ink);border-radius:10px;padding:2px 8px;background:#fff"><strong>${l}</strong> ${esc(v)}</span>` : '';
+  return `<span style="font-size:12px;font-weight:600;color:var(--muted)">${esc(i.niche || '–')} · ${dateFr(i.date)}</span>
+<h3 style="margin:0;font-size:15px;font-family:Inter,sans-serif">${esc(i.produit)}</h3>
+<div style="display:flex;flex-wrap:wrap;gap:6px">${pastille('Prix', i.prix)}${pastille('Poids', i.poids ? i.poids + ' g' : '')}${pastille('Taille', i.dimensions ? i.dimensions + ' cm' : '')}${pastille('Ventes/mois', i.ventes)}${pastille('Avis', i.avis)}${pastille('Marge', i.marge)}</div>
+${i.vigilance ? `<p style="margin:0;font-size:13px;color:var(--muted)">⚠️ ${esc(i.vigilance)}</p>` : ''}${actionsSimples(i, occ)}`;
+}
+function ecranPistes(c) {
+  const sc = S.eclaireur, E = ECLAIREURS[sc], toutes = c.listes[sc] || [];
+  const filtres = sc === 'apps' ? [['atrier', 'À trier'], ['gardee', 'Gardées'], ['analysee', 'Analysées'], ['rejetee', 'Rejetées']] : [['atrier', 'À trier'], ['gardee', 'Short-list'], ['rejetee', 'Rejetées']];
+  if (!filtres.some(f => f[0] === S.filtre)) S.filtre = 'atrier';
+  const liste = toutes.filter(i => i.etat === S.filtre).sort((a, b) => nombre(b.note) - nombre(a.note));
+  const intro_ = {
+    apps: (() => { const pire = [...toutes].sort((a, b) => nombre(b.pct) - nombre(a.pct))[0]; return `J'ai lu les avis des clients mécontents sur les 50 apps payantes qui se vendent le mieux.${pire ? ` Celle qui m'a frappée : ${esc(pire.app)}, avec ${esc(pire.pct)} % de clients mécontents.` : ''} Garde ce qui t'intéresse, Loupe regardera de plus près.`; })(),
+    web: "Ici, je cherche des besoins de logiciels en ligne que des gens sont prêts à payer : demandes sur les forums, avis d'outils existants, communautés de pros. Chaque piste vient avec ses sources.",
+    fba: toutes.length ? 'Voici les niches Amazon.fr qui passent tes contraintes de poids, de taille et de marge. Les chiffres viennent de ton outil de recherche produit.' : "Mon terrain Amazon est en préparation : il me faut encore l'accès à ton outil de recherche produit. Dès qu'il est branché, je te rapporte des niches ici."
+  }[sc];
+  const selecteur = Object.entries(ECLAIREURS).map(([k, e]) => {
+    const n = (c.listes[k] || []).filter(i => i.etat === 'atrier').length, actif = k === sc;
+    return `<button data-eclaireur="${k}" aria-pressed="${actif}" class="carte" style="text-align:left;padding:14px 16px;border-radius:18px;flex:1 1 220px;background:${actif ? 'var(--ink)' : '#fff'};color:${actif ? '#fff' : 'var(--ink)'};box-shadow:${actif ? '4px 4px 0 var(--fouine)' : 'none'}">
+<span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong class="titre" style="font-size:18px">${e.nom}</strong><span class="pastille" style="background:${n ? 'var(--jaune)' : '#E8E4FF'};color:var(--ink)">${n} à trier</span></span>
+<span style="display:block;font-size:12px;margin-top:4px;opacity:.85">${e.desc}</span><span style="display:block;font-size:12px;margin-top:4px;opacity:.7">${e.rythme}</span></button>`;
+  }).join('');
+  const carte = { apps: carteApps, web: carteWeb, fba: carteFba }[sc];
+  return intro('fouine', intro_) + `<div role="group" aria-label="Choisir un terrain" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px">${selecteur}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center">${filtres.map(([k, l]) => `<button class="onglet" data-filtre="${k}" ${S.filtre === k ? 'aria-current="page"' : ''}>${l} (${toutes.filter(i => i.etat === k).length})</button>`).join('')}
+<span style="flex:1"></span>${boutonFouine('btn orange', sc)}</div>
+${liste.length ? '' : `<p class="bulle">Rien ici pour le moment.</p>`}
+<div class="grille">${liste.map(i => `<article class="carte" style="padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:none">
+<div style="display:flex;justify-content:flex-end"><span class="titre" style="font-weight:700;font-size:20px;background:var(--jaune);border:2px solid var(--ink);border-radius:12px;padding:2px 10px">${esc(i.note || '–')}/10</span></div>
+${carte(i, S.occupe['i' + i.row] ? 'disabled' : '')}</article>`).join('')}</div>`;
 }
 
 function markdown(md) {
@@ -339,15 +387,19 @@ document.addEventListener('submit', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const c = S.donnees ? calculs() : null;
-  const idee = row => c.idees.find(i => i.row === Number(row)) && S.donnees.idees.find(i => i.row === Number(row));
+  const sc = S.eclaireur, onglet = ECLAIREURS[sc].onglet;
+  const source = () => sc === 'apps' ? S.donnees.idees : (S.donnees[sc] || []);
+  const idee = row => source().find(i => i.row === Number(row));
+  const nomDe = i => court(i.idee || i.produit || '', 40);
   if (b.dataset.ecran) { S.ecran = b.dataset.ecran; S.message = null; rendu(); window.scrollTo(0, 0); }
   else if (b.dataset.filtre) { S.filtre = b.dataset.filtre; rendu(); }
   else if (b.dataset.fiche) { S.ficheChoisie = Number(b.dataset.fiche); rendu(); }
-  else if (b.dataset.garder) { const i = idee(b.dataset.garder); if (i) changerStatut(i, 'Validée', { cle: 'loupe', texte: `Je regarde « ${court(i.idee, 40)} » de près. Tu as mon avis dans quelques minutes.` }); }
-  else if (b.dataset.rejeter) { const i = idee(b.dataset.rejeter); if (i) changerStatut(i, 'Rejetée', { cle: 'fouine', texte: 'Compris, je laisse tomber cette piste. Tu ne la reverras pas.' }); }
-  else if (b.dataset.retrier) { const i = idee(b.dataset.retrier); if (i) changerStatut(i, 'À revoir', { cle: 'fouine', texte: 'Je la remets sur la pile, tu y rejettes un œil plus tard.' }); }
+  else if (b.dataset.eclaireur) { S.eclaireur = b.dataset.eclaireur; stocke.ecrire('eclaireur', S.eclaireur); S.filtre = 'atrier'; S.message = null; rendu(); }
+  else if (b.dataset.garder) { const i = idee(b.dataset.garder); if (i) changerStatut(i, 'Validée', sc === 'apps' ? { cle: 'loupe', texte: `Je regarde « ${nomDe(i)} » de près. Tu as mon avis dans quelques minutes.` } : { cle: 'fouine', texte: `« ${nomDe(i)} » rejoint ta short-list.` }, onglet); }
+  else if (b.dataset.rejeter) { const i = idee(b.dataset.rejeter); if (i) changerStatut(i, 'Rejetée', { cle: 'fouine', texte: 'Compris, je laisse tomber cette piste. Tu ne la reverras pas.' }, onglet); }
+  else if (b.dataset.retrier) { const i = idee(b.dataset.retrier); if (i) changerStatut(i, 'À revoir', { cle: 'fouine', texte: 'Je la remets sur la pile, tu y rejettes un œil plus tard.' }, onglet); }
   else if (b.dataset.test) { const a = S.donnees.analyses.find(x => x.row === Number(b.dataset.test)); if (a) demanderTest(a); }
-  else if (b.dataset.action === 'fouine') lancerFouine();
+  else if (b.dataset.action === 'fouine') lancerFouine(b.dataset.scout || S.eclaireur);
   else if (b.dataset.action === 'actualiser') { S.message = null; charger(); }
   else if (b.dataset.action === 'fermer') { S.message = null; rendu(); }
   else if (b.dataset.action === 'deconnexion') { stocke.oublier('cfg'); S.cfg = null; S.donnees = null; rendu(); }
