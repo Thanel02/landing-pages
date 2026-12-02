@@ -272,10 +272,21 @@ function carteWeb(i, occ) {
 }
 function carteFba(i, occ) {
   const pastille = (l, v) => v ? `<span style="font-size:12px;border:2px solid var(--ink);border-radius:10px;padding:2px 8px;background:#fff"><strong>${l}</strong> ${esc(v)}</span>` : '';
-  return `<span style="font-size:12px;font-weight:600;color:var(--muted)">${esc(i.niche || '–')} · ${dateFr(i.date)}</span>
+  const image = /^https:\/\/[a-z0-9.-]*(media-amazon|ssl-images-amazon|images-amazon)\.com\//i.test(i.image || '')
+    ? `<img src="${esc(i.image)}" alt="Produit de référence : ${esc(i.produit)}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:180px;object-fit:contain;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px">` : '';
+  const lignes = String(i.fournisseurs || '').split('\n').map(s => s.trim()).filter(Boolean);
+  const avisPrix = lignes.filter(s => s.startsWith('→')).map(s => s.slice(1).trim())[0] || '';
+  const fourn = lignes.filter(s => !s.startsWith('→')).map(s => {
+    const m = s.match(/https:\/\/([a-z0-9-]+\.)*alibaba\.com\/\S*/i); const url = m ? m[0] : '';
+    const parts = s.replace(url, '').split(' · ').map(x => x.trim()).filter(Boolean);
+    return url ? `<li style="margin:0 0 6px"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(parts[0] || 'Fournisseur')}</strong></a><br><span style="font-size:12px;color:var(--muted)">${esc(parts.slice(1).join(' · '))}</span></li>` : '';
+  }).filter(Boolean).join('');
+  const blocFourn = fourn ? `<details style="border-top:2px dashed #CFC8F0;padding-top:8px"><summary style="font-weight:700;cursor:pointer;min-height:32px">🏭 Fournisseurs Alibaba (${fourn.split('<li').length - 1})</summary><ul style="padding-left:18px;margin:8px 0">${fourn}</ul>${avisPrix ? `<p style="margin:0;font-size:13px">${esc(avisPrix)}</p>` : ''}<p style="margin:6px 0 0;font-size:11px;color:var(--muted)">Infos relevées sur Alibaba : à vérifier avec le fournisseur (prix, MOQ, certifications) avant toute commande.</p></details>`
+    : (i.fournisseurs !== undefined ? `<p style="margin:0;font-size:12px;color:var(--muted)">Aucun fournisseur Alibaba fiable trouvé.</p>` : '');
+  return `${image}<span style="font-size:12px;font-weight:600;color:var(--muted)">${esc(i.niche || '–')} · ${dateFr(i.date)}</span>
 <h3 style="margin:0;font-size:15px;font-family:Inter,sans-serif">${esc(i.produit)}</h3>
-<div style="display:flex;flex-wrap:wrap;gap:6px">${pastille('Prix', i.prix)}${pastille('Poids', i.poids ? i.poids + ' g' : '')}${pastille('Taille', i.dimensions ? i.dimensions + ' cm' : '')}${pastille('Ventes/mois', i.ventes)}${pastille('Avis', i.avis)}${pastille('Marge', i.marge)}</div>
-${i.vigilance ? `<p style="margin:0;font-size:13px;color:var(--muted)">⚠️ ${esc(i.vigilance)}</p>` : ''}${actionsSimples(i, occ)}`;
+<div style="display:flex;flex-wrap:wrap;gap:6px">${pastille('Prix', i.prix)}${pastille('Poids', i.poids ? i.poids + ' g' : '')}${pastille('Taille', i.dimensions ? i.dimensions + ' cm' : '')}${pastille('Ventes/mois', i.ventes)}${pastille('Avis', i.avis)}</div>
+${i.marge ? `<p style="margin:0;font-size:13px">💰 ${esc(i.marge)}</p>` : ''}${i.vigilance ? `<p style="margin:0;font-size:13px;color:var(--muted)">⚠️ ${esc(i.vigilance)}</p>` : ''}${blocFourn}${actionsSimples(i, occ)}`;
 }
 function ecranPistes(c) {
   const sc = S.eclaireur, E = ECLAIREURS[sc], toutes = c.listes[sc] || [];
